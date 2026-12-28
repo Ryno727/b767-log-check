@@ -1,2 +1,2 @@
-# b767-log-check
+# b767-logcheck
 Techlog checker
