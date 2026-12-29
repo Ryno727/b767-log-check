@@ -41,11 +41,12 @@ button{border:0;border-radius:10px;padding:13px 15px;font-weight:700;font-size:1
 </div>
 <div class="card">
 <h2>2. Previous accumulated totals</h2>
-<p class="small">Use the closing totals from the previous verified Technical Log entry.</p>
+<p class="small">Opening totals are carried forward from the latest matching saved entry for this aircraft. For the first entry, check them against the approved Tech Log.</p>
 <div class="grid">
 <div><label>Previous hours (HH:MM) *</label><input id="prevH" inputmode="text" placeholder="12500:45"></div>
 <div><label>Previous cycles *</label><input id="prevC" type="number" min="0" step="1" placeholder="8250"></div>
 </div>
+<p class="small" id="carryStatus" aria-live="polite">Enter aircraft registration to load opening totals.</p>
 </div>
 <div class="card">
 <h2>3. Latest flight utilisation</h2>
@@ -54,10 +55,9 @@ button{border:0;border-radius:10px;padding:13px 15px;font-weight:700;font-size:1
 <div><label for="landing">Landing time (UTC) *</label><input id="landing" type="time" step="60"></div>
 </div>
 <p id="elapsed" class="small" aria-live="polite">Enter both times to calculate airborne duration.</p>
-<button class="secondary" id="useElapsed" type="button" disabled>Use airborne duration as flight hours</button>
-<p class="small">For flights under 24 hours, landing earlier than takeoff is treated as next day. Confirm the approved flight-hour basis before using the airborne duration.</p>
+<p class="small">Flight hours are calculated from UTC takeoff to landing. Earlier landing means next day (duration under 24 hours). Confirm this basis against your approved procedure.</p>
 <div class="grid">
-<div><label>Flight hours (HH:MM) *</label><input id="flightH" inputmode="text" placeholder="02:35"></div>
+<div><label>Flight hours (HH:MM) *</label><input id="flightH" readonly placeholder="Calculated automatically"></div>
 <div><label>Flight cycles *</label><input id="flightC" type="number" min="0" step="1" value="1"></div>
 </div>
 </div>
@@ -87,17 +87,16 @@ button{border:0;border-radius:10px;padding:13px 15px;font-weight:700;font-size:1
 <p class="small" id="reportStatus"></p></div>
 <div class="card"><h2>Important limitation</h2><p class="small">This prototype stores records only in this browser on this iPhone. It does not yet provide company email sign-in, central synchronisation, shared access, managed backups or administrator permissions. Do not use it as the sole official aircraft record or compliance control until a secure shared backend, access controls and operational validation are implemented.</p></div>
 </section>
-<div class="footer">B767 LOG CHECK · Prototype v2 · Local device storage</div>
+<div class="footer">B767 LOG CHECK · Prototype v3 · Local device storage</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let current=null;
-function hm(s){const m=String(s||'').trim().match(/^(\d+):([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):null}
+let current=null, baseline=null, loadedReg=null, loadToken=0, saving=false;
+function hm(s){const m=String(s||'').trim().match(/^(\d+):([0-5]\d)$/),n=m?Number(m[1])*60+Number(m[2]):null;return Number.isSafeInteger(n)&&n>=0?n:null}
 function clock(s){const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(s);return m?Number(m[1])*60+Number(m[2]):null}
 function elapsedMinutes(t,l){const a=clock(t),b=clock(l);if(a===null||b===null||a===b)return null;return (b-a+1440)%1440}
-function updateElapsed(){const t=$('takeoff').value,l=$('landing').value,n=elapsedMinutes(t,l);$('elapsed').textContent=n===null?(t&&l?'Takeoff and landing must differ; use valid UTC times.':'Enter both times to calculate airborne duration.'):'Airborne duration: '+fmt(n)+(clock(l)<clock(t)?' (landing next day)':'');$('useElapsed').disabled=n===null;}
+function updateElapsed(){const t=$('takeoff').value,l=$('landing').value,n=elapsedMinutes(t,l);$('elapsed').textContent=n===null?(t&&l?'Takeoff and landing must differ; use valid UTC times.':'Enter both times to calculate airborne duration.'):'Airborne duration: '+fmt(n)+(clock(l)<clock(t)?' (landing next day)':'');$('flightH').value=n===null?'':fmt(n);}
 $('takeoff').oninput=updateElapsed;$('landing').oninput=updateElapsed;
-$('useElapsed').onclick=()=>{const n=elapsedMinutes($('takeoff').value,$('landing').value);if(n!==null){$('flightH').value=fmt(n);invalidate();}};
 function invalidate(){current=null;$('save').disabled=true;$('result').classList.add('hidden')}
 document.querySelectorAll('#new input').forEach(e=>e.addEventListener('input',invalidate));
 function fmt(n){return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
@@ -105,34 +104,97 @@ function intVal(s){if(String(s).trim()==='')return null;const n=Number(s);return
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('b767-log-check',1);r.onupgradeneeded=()=>r.result.createObjectStore('records',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function all(){const d=await db();return new Promise((res,rej)=>{const r=d.transaction('records').objectStore('records').getAll();r.onsuccess=()=>res(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>rej(r.error)})}
 async function put(record){const d=await db();return new Promise((res,rej)=>{const r=d.transaction('records','readwrite').objectStore('records').add(record);r.transaction.oncomplete=()=>res();r.transaction.onabort=()=>rej(r.transaction.error||r.error);r.onerror=()=>rej(r.error)})}
-function values(){return {reg:$('reg').value.trim().toUpperCase(),techLog:$('techLog').value.trim(),takeoff:$('takeoff').value,landing:$('landing').value,airborneMinutes:elapsedMinutes($('takeoff').value,$('landing').value),date:$('date').value,engineer:$('engineer').value.trim(),prevH:hm($('prevH').value),prevC:intVal($('prevC').value),flightH:hm($('flightH').value),flightC:intVal($('flightC').value),recordH:hm($('recordH').value),recordC:intVal($('recordC').value)}}
+function normReg(s){return String(s||'').trim().toUpperCase()}
+function normLog(s){return String(s||'').trim().toUpperCase()}
+function latestFor(rows,reg){return rows.filter(r=>normReg(r.reg)===reg).sort((a,b)=>b.created-a.created||String(b.id).localeCompare(String(a.id)))[0]||null}
+function nextLog(s){s=String(s||'').trim();if(!/^\d+$/.test(s)||s.length>30)return '';return (BigInt(s)+1n).toString().padStart(s.length,'0')}
+function whole(n){return Number.isSafeInteger(n)&&n>=0}
+function carryPlan(r){
+ if(!r)return {h:null,c:null,log:'',blocked:false};
+ if(r.pass===true&&whole(r.expectedH)&&whole(r.expectedC)&&r.expectedH===r.recordH&&r.expectedC===r.recordC)return {h:r.expectedH,c:r.expectedC,log:nextLog(r.techLog),blocked:false};
+ if(r.pass===false&&normLog(r.techLog)&&whole(r.prevH)&&whole(r.prevC))return {h:r.prevH,c:r.prevC,log:String(r.techLog),blocked:false,retry:true};
+ return {h:null,c:null,log:'',blocked:true};
+}
+function checkSequence(v,rows,expectedId){
+ const last=latestFor(rows,v.reg),p=carryPlan(last);
+ if((last?.id||null)!==expectedId)return 'Aircraft history changed. Reload the opening totals before saving.';
+ if(p.blocked)return 'Previous record cannot provide a reliable opening balance. Resolve it with Maintenance Control.';
+ if(last&&(v.prevH!==p.h||v.prevC!==p.c))return 'Opening totals do not match the saved aircraft record.';
+ if(p.log&&normLog(v.techLog)!==normLog(p.log))return 'Expected Tech Log '+p.log+'. Check the sequence.';
+ if(rows.some(r=>normReg(r.reg)===v.reg&&r.pass===true&&normLog(r.techLog)===normLog(v.techLog)))return 'This Tech Log number already has a matching saved record.';
+ if(last?.date&&v.date<last.date)return 'Flight date precedes the last saved Tech Log.';
+ return '';
+}
+async function loadOpening({reg=normReg($('reg').value), resetLog=true}={}){
+ const token=++loadToken;baseline=null;loadedReg=null;invalidate();
+ $('prevH').value='';$('prevC').value='';if(resetLog)$('techLog').value='';
+ for(const id of ['prevH','prevC','techLog'])$(id).readOnly=true;
+ $('carryStatus').textContent=reg?'Loading saved aircraft totals…':'Enter aircraft registration to load opening totals.';
+ if(!reg)return;
+ try{
+  const rows=await all();if(token!==loadToken||normReg($('reg').value)!==reg)return;
+  baseline=latestFor(rows,reg);const p=carryPlan(baseline);loadedReg=reg;
+  $('prevH').readOnly=!!baseline;$('prevC').readOnly=!!baseline;
+  $('prevH').value=p.h===null?'':fmt(p.h);$('prevC').value=p.c===null?'':String(p.c);
+  $('techLog').readOnly=p.blocked||!!p.log;
+  if(p.log)$('techLog').value=p.log;
+  $('carryStatus').textContent=p.blocked?'Previous record cannot be carried forward. Contact Maintenance Control.':p.retry?'Unresolved discrepancy: correct Tech Log '+p.log+' before advancing.':baseline?'Carried forward from '+(baseline.techLog?'Tech Log '+baseline.techLog:'the latest legacy record')+'. '+(p.log?'Next Tech Log: '+p.log+'.':'Enter next Tech Log number manually.'):'First saved entry for this aircraft. Enter opening hours and cycles from the approved record.';
+ }catch(e){if(token===loadToken)$('carryStatus').textContent='Saved records could not be loaded. Re-enter the registration to retry.';}
+}
+$('reg').addEventListener('input',()=>{ $('takeoff').value='';$('landing').value='';$('recordH').value='';$('recordC').value='';updateElapsed();loadOpening();});
+function putChecked(record,expectedId){
+ return db().then(d=>new Promise((resolve,reject)=>{
+  const tx=d.transaction('records','readwrite'),store=tx.objectStore('records');let problem='';
+  const req=store.getAll();req.onsuccess=()=>{problem=checkSequence(record,req.result,expectedId);if(problem){tx.abort();return}store.add(record)};
+  tx.oncomplete=()=>{d.close();resolve()};tx.onabort=()=>{d.close();reject(Error(problem||'Unable to save verification.'))};tx.onerror=()=>{};
+ }));
+}
+function values(){return {reg:$('reg').value.trim().toUpperCase(),techLog:$('techLog').value.trim(),takeoff:$('takeoff').value,landing:$('landing').value,airborneMinutes:elapsedMinutes($('takeoff').value,$('landing').value),date:$('date').value,engineer:$('engineer').value.trim(),prevH:hm($('prevH').value),prevC:intVal($('prevC').value),flightH:elapsedMinutes($('takeoff').value,$('landing').value),flightC:intVal($('flightC').value),recordH:hm($('recordH').value),recordC:intVal($('recordC').value)}}
 $('calculate').onclick=()=>{
+ if(saving)return;updateElapsed();
  const v=values(), required=['reg','techLog','date','engineer','takeoff','landing'];const missing=required.some(k=>!v[k])||['airborneMinutes','prevH','prevC','flightH','flightC','recordH','recordC'].some(k=>v[k]===null);
  if(missing){$('result').classList.remove('hidden');$('result').innerHTML='<b class="bad">Please complete all required fields.</b><p class="small">Enter valid, distinct takeoff and landing times. Hours must be HH:MM (minutes 00–59); cycles must be whole numbers.</p>';$('save').disabled=true;current=null;return}
+ const p=carryPlan(baseline);
+ const issue=loadedReg!==v.reg?'Wait for saved totals to load.':p.blocked?'Previous record cannot be carried forward.':baseline&&(v.prevH!==p.h||v.prevC!==p.c)?'Opening totals differ from saved values.':p.log&&normLog(v.techLog)!==normLog(p.log)?'Incorrect Tech Log sequence.':'';
+ if(issue){$('result').classList.remove('hidden');$('result').textContent=issue;$('save').disabled=true;current=null;return}
  const expectedH=v.prevH+v.flightH, expectedC=v.prevC+v.flightC;
- current={...v,expectedH,expectedC,hoursMatch:expectedH===v.recordH,cyclesMatch:expectedC===v.recordC};
+ if(!whole(expectedH)||!whole(expectedC)){$('result').classList.remove('hidden');$('result').textContent='Totals exceed supported range.';$('save').disabled=true;current=null;return}
+ current={...v,openingSourceId:baseline?.id||null,expectedH,expectedC,hoursMatch:expectedH===v.recordH,cyclesMatch:expectedC===v.recordC};
  current.pass=current.hoursMatch&&current.cyclesMatch;
  $('result').classList.remove('hidden');
  $('result').innerHTML=`<div class="row"><b>Calculated accumulated hours</b><b>${fmt(expectedH)}</b></div><div class="row"><span class="small">Recorded: ${fmt(v.recordH)}</span><b class="${current.hoursMatch?'ok':'bad'}">${current.hoursMatch?'MATCH':'MISMATCH'}</b></div><hr><div class="row"><b>Calculated accumulated cycles</b><b>${expectedC}</b></div><div class="row"><span class="small">Recorded: ${v.recordC}</span><b class="${current.cyclesMatch?'ok':'bad'}">${current.cyclesMatch?'MATCH':'MISMATCH'}</b></div><hr><b class="${current.pass?'ok':'bad'}">${current.pass?'Both calculations match.':'DISCREPANCY — DO NOT SUBMIT'}</b><p class="small">Arithmetic comparison only. Historical baseline accuracy has not been independently established.</p>`;
  $('save').disabled=false;
 };
 $('save').onclick=async()=>{
- if(!current)return;
- const record={...current,id:crypto.randomUUID(),created:Date.now(),status:current.pass?'MATCH':'DISCREPANCY',recordType:'initial-verification'};
- $('save').disabled=true;
- try{await put(record)}catch(e){$('save').disabled=false;alert('Record could not be saved. Please retry.');return}
- alert('Verification saved on this device.');
- $('save').disabled=true;current=null;renderHistory();
+ if(!current||saving)return;
+ const snapshot=current,record={...snapshot,id:crypto.randomUUID(),created:Date.now(),status:snapshot.pass?'MATCH':'DISCREPANCY',recordType:'initial-verification'};
+ saving=true;$('save').disabled=true;$('calculate').disabled=true;
+ const fields=[...document.querySelectorAll('#new input')];fields.forEach(e=>e.disabled=true);
+ try{
+  await putChecked(record,snapshot.openingSourceId);
+  if(record.pass){
+   for(const id of ['takeoff','landing','recordH','recordC'])$(id).value='';
+   $('flightC').value='1';$('date').value=new Date().toISOString().slice(0,10);updateElapsed();
+   await loadOpening();
+   alert('Verification saved. Closing totals carried forward to the next Tech Log.');
+  }else{
+   await loadOpening({resetLog:false});
+   alert('Discrepancy saved. Correct this same Tech Log before advancing.');
+  }
+  renderHistory();
+ }catch(e){alert(e.message||'Unable to save verification.');await loadOpening({resetLog:false});}
+ finally{saving=false;$('calculate').disabled=false;fields.forEach(e=>e.disabled=false);invalidate()}
 };
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function renderHistory(){const q=$('filter').value.toLowerCase();const rows=await all();const filtered=rows.filter(r=>[r.reg,r.techLog,r.flight,r.engineer,r.date,r.takeoff,r.landing].join(' ').toLowerCase().includes(q));$('entries').innerHTML=filtered.length?filtered.map(r=>`<div class="entry"><div class="row"><strong>${esc(r.reg)} · ${r.techLog?'Tech Log '+esc(r.techLog):(r.flight?'Legacy flight '+esc(r.flight):'No Tech Log number')}</strong><span class="pill ${r.pass?'':'bad'}">${r.pass?'MATCH':'DISCREPANCY'}</span></div><div class="small">${esc(r.date)} · ${esc(r.engineer)} · ${new Date(r.created).toLocaleString()}</div><div class="small">Takeoff: ${esc(r.takeoff||"—")} UTC · Landing: ${esc(r.landing||"—")} UTC · Airborne: ${r.airborneMinutes!=null?fmt(r.airborneMinutes):"—"}</div><div class="small">Hours: ${fmt(r.expectedH)} calculated / ${fmt(r.recordH)} recorded · Cycles: ${r.expectedC} calculated / ${r.recordC} recorded</div></div>`).join(''):'<p class="small">No saved records found.</p>'}
 $('filter').oninput=renderHistory;$('refresh').onclick=renderHistory;
 function download(name,content,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-$('csv').onclick=async()=>{const rows=await all();const keys=['reg','techLog','flight','date','engineer','takeoff','landing','airborneMinutes','prevH','prevC','flightH','flightC','recordH','recordC','expectedH','expectedC','hoursMatch','cyclesMatch','status','created'];const csv=[keys.join(','),...rows.map(r=>keys.map(k=>JSON.stringify(r[k]??'')).join(','))].join('\r\n');download('B767_LOG_CHECK_records.csv',csv,'text/csv');};
+$('csv').onclick=async()=>{const rows=await all();const keys=['reg','techLog','flight','date','engineer','takeoff','landing','airborneMinutes','prevH','prevC','flightH','flightC','recordH','recordC','expectedH','expectedC','hoursMatch','cyclesMatch','status','openingSourceId','created'];const csv=[keys.join(','),...rows.map(r=>keys.map(k=>JSON.stringify(r[k]??'')).join(','))].join('\r\n');download('B767_LOG_CHECK_records.csv',csv,'text/csv');};
 $('json').onclick=async()=>{download('B767_LOG_CHECK_backup.json',JSON.stringify(await all(),null,2),'application/json')};
-$('restore').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw Error();for(const r of data){if(r.id)try{await put(r)}catch(_){}}$('reportStatus').textContent='Backup import completed. Existing IDs were not overwritten.';renderHistory()}catch(_){$('reportStatus').textContent='Could not read this backup file.'}};
+$('restore').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw Error();for(const r of data){if(r.id)try{await put(r)}catch(_){}}$('reportStatus').textContent='Backup import completed. Existing IDs were not overwritten.';renderHistory();await loadOpening()}catch(_){$('reportStatus').textContent='Could not read this backup file.'}};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='history')renderHistory()});
 $('date').value=new Date().toISOString().slice(0,10);
+all().then(rows=>{if(!$('reg').value&&rows.length){$('reg').value=normReg(rows[0].reg);loadOpening()}}).catch(()=>{});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body></html>

@@ -1,14 +1,23 @@
-B767 LOG CHECK — Prototype v2
+B767 LOG CHECK — Prototype v3
 
 Files:
 - index.html: app interface and calculation logic
 - manifest.webmanifest: iPhone Home Screen app metadata
 - sw.js: basic offline caching
 
+VERSION 3:
+- Automatically calculates flight hours from takeoff and landing (UTC).
+- Separate carry-forward for each aircraft registration.
+- A matching saved entry advances the opening hours/cycles and numeric Tech Log number (including leading zeroes).
+- A saved discrepancy keeps the same Tech Log number and opening totals until corrected. Previous attempts remain in history.
+- First entry requires independently checked opening balances. Numeric IDs advance by one; nonnumeric IDs must be entered manually. Assumes one verification per Tech Log number per aircraft.
+- Existing records preserved on the same device and origin. Export a backup before updating.
+- Verify the prior baseline and approved recording basis before use.
+
 VERSION 2:
 - Tech Log number replaces flight number on new entries.
 - Add takeoff/landing UTC times and calculate elapsed airborne duration.
-- Use the elapsed duration as flight hours only if it matches approved procedure.
+- Version 3 automatically uses elapsed duration; confirm this matches approved procedure.
 - Overnight flights are handled by treating earlier landing as next day.
 - Existing IndexedDB entries are preserved; past flight numbers appear as legacy values.
 - Update index.html and sw.js together in GitHub; manifest is unchanged.
