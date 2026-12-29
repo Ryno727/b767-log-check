@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17365d">
+<link rel="manifest" href="manifest.webmanifest">
+<title>B767 LOG CHECK</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f3f5f8}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#17365d;color:white;padding:22px 18px 18px}header h1{margin:0;font-size:23px;letter-spacing:.4px}header p{margin:5px 0 0;color:#d8e4f3;font-size:12px}
+main{max-width:760px;margin:auto;padding:14px}.card{background:white;border-radius:15px;padding:16px;margin:0 0 13px;box-shadow:0 2px 10px #14213d0c}
+h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;font-weight:650;color:#526078;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #d5dce6;border-radius:9px;font:inherit;font-size:16px;background:white;color:#172033}
+button{border:0;border-radius:10px;padding:13px 15px;font-weight:700;font-size:15px;cursor:pointer}
+.primary{background:#17365d;color:white;width:100%;margin-top:14px}.secondary{background:#e9eef5;color:#17365d}.danger{background:#fff0ef;color:#a32922}
+.small{font-size:12px;color:#68758a;line-height:1.45}.tabs{display:flex;gap:8px;margin-bottom:13px}.tabs button{flex:1;background:#e4eaf2;color:#34445d}.tabs button.active{background:#17365d;color:white}
+.result{padding:13px;border-radius:10px;margin-top:12px;background:#eef6ff}.ok{color:#146c43}.bad{color:#b42318}.metric{font-size:23px;font-weight:800;margin:4px 0}
+.entry{border-top:1px solid #edf0f4;padding:12px 0}.entry:first-child{border-top:0}.entry strong{display:block}.pill{display:inline-block;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:700;background:#eaf5ee;color:#146c43}.pill.bad{background:#fff0ef;color:#b42318}
+.hidden{display:none!important}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.footer{text-align:center;padding:12px;color:#7b8798;font-size:11px}
+@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><h1>✈ B767 LOG CHECK</h1><p>AIRCRAFT HOURS & CYCLES VERIFICATION · LOCAL MVP</p></header>
+<main>
+<div class="tabs">
+<button class="active" data-tab="new">New check</button><button data-tab="history">History</button><button data-tab="reports">Reports</button>
+</div>
+<section id="new" class="tab">
+<div class="card">
+<h2>1. Flight identification</h2>
+<div class="grid">
+<div><label>Aircraft registration *</label><input id="reg" placeholder="e.g. 9H-ABC" autocapitalize="characters"></div>
+<div><label>Flight number</label><input id="flight" placeholder="e.g. KM 100"></div>
+<div><label>Flight date *</label><input id="date" type="date"></div>
+<div><label>Flying Engineer *</label><input id="engineer" placeholder="Full name"></div>
+</div>
+</div>
+<div class="card">
+<h2>2. Previous accumulated totals</h2>
+<p class="small">Use the closing totals from the previous verified Technical Log entry.</p>
+<div class="grid">
+<div><label>Previous hours (HH:MM) *</label><input id="prevH" inputmode="numeric" placeholder="12500:45"></div>
+<div><label>Previous cycles *</label><input id="prevC" type="number" min="0" step="1" placeholder="8250"></div>
+</div>
+</div>
+<div class="card">
+<h2>3. Latest flight utilisation</h2>
+<div class="grid">
+<div><label>Flight hours (HH:MM) *</label><input id="flightH" inputmode="numeric" placeholder="02:35"></div>
+<div><label>Flight cycles *</label><input id="flightC" type="number" min="0" step="1" value="1"></div>
+</div>
+</div>
+<div class="card">
+<h2>4. Totals written in Technical Log</h2>
+<div class="grid">
+<div><label>Recorded total hours (HH:MM) *</label><input id="recordH" inputmode="numeric" placeholder="12503:20"></div>
+<div><label>Recorded total cycles *</label><input id="recordC" type="number" min="0" step="1" placeholder="8251"></div>
+</div>
+<button class="secondary" id="calculate" style="width:100%;margin-top:14px">Calculate & compare</button>
+<div id="result" class="result hidden" aria-live="polite"></div>
+<button class="primary" id="save" disabled>Save verification record</button>
+<p class="small">Saving records the calculation and its outcome on this device. A mismatch should be investigated before the page is submitted. This tool is an arithmetic check, not approval of aircraft records.</p>
+</div>
+</section>
+<section id="history" class="tab hidden">
+<div class="card"><div class="row"><h2>Saved verifications</h2><button class="secondary" id="refresh">Refresh</button></div>
+<input id="filter" placeholder="Filter by registration, flight or engineer">
+<div id="entries"></div></div>
+</section>
+<section id="reports" class="tab hidden">
+<div class="card"><h2>Export records</h2>
+<p class="small">Download all saved verification records as a CSV file that can be opened in Excel. Keep a separate approved backup of these records.</p>
+<button class="primary" id="csv">Export CSV</button>
+<button class="secondary" id="json" style="width:100%;margin-top:9px">Export backup (JSON)</button>
+<label>Restore from JSON backup</label><input id="restore" type="file" accept=".json,application/json">
+<p class="small" id="reportStatus"></p></div>
+<div class="card"><h2>Important limitation</h2><p class="small">This first version stores records only in this browser on this iPhone. It does not yet provide company email sign-in, central synchronisation, shared access, managed backups or administrator permissions. Do not use it as the sole official aircraft record or compliance control until a secure shared backend, access controls and operational validation are implemented.</p></div>
+</section>
+<div class="footer">B767 LOG CHECK · Prototype v1 · Local device storage</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let current=null;
+function hm(s){const m=String(s||'').trim().match(/^(\\d+):([0-5]\\d)$/);return m?Number(m[1])*60+Number(m[2]):null}
+function fmt(n){return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
+function intVal(s){if(String(s).trim()==='')return null;const n=Number(s);return Number.isSafeInteger(n)&&n>=0?n:null}
+function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('b767-log-check',1);r.onupgradeneeded=()=>r.result.createObjectStore('records',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function all(){const d=await db();return new Promise((res,rej)=>{const r=d.transaction('records').objectStore('records').getAll();r.onsuccess=()=>res(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>rej(r.error)})}
+async function put(record){const d=await db();return new Promise((res,rej)=>{const r=d.transaction('records','readwrite').objectStore('records').add(record);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
+function values(){return {reg:$('reg').value.trim().toUpperCase(),flight:$('flight').value.trim(),date:$('date').value,engineer:$('engineer').value.trim(),prevH:hm($('prevH').value),prevC:intVal($('prevC').value),flightH:hm($('flightH').value),flightC:intVal($('flightC').value),recordH:hm($('recordH').value),recordC:intVal($('recordC').value)}}
+$('calculate').onclick=()=>{
+ const v=values(), required=['reg','date','engineer'];const missing=required.some(k=>!v[k])||['prevH','prevC','flightH','flightC','recordH','recordC'].some(k=>v[k]===null);
+ if(missing){$('result').classList.remove('hidden');$('result').innerHTML='<b class="bad">Please complete all required fields.</b><p class="small">Hours must be HH:MM (minutes 00–59); cycles must be whole numbers.</p>';$('save').disabled=true;current=null;return}
+ const expectedH=v.prevH+v.flightH, expectedC=v.prevC+v.flightC;
+ current={...v,expectedH,expectedC,hoursMatch:expectedH===v.recordH,cyclesMatch:expectedC===v.recordC};
+ current.pass=current.hoursMatch&&current.cyclesMatch;
+ $('result').classList.remove('hidden');
+ $('result').innerHTML=`<div class="row"><b>Calculated accumulated hours</b><b>${fmt(expectedH)}</b></div><div class="row"><span class="small">Recorded: ${fmt(v.recordH)}</span><b class="${current.hoursMatch?'ok':'bad'}">${current.hoursMatch?'MATCH':'MISMATCH'}</b></div><hr><div class="row"><b>Calculated accumulated cycles</b><b>${expectedC}</b></div><div class="row"><span class="small">Recorded: ${v.recordC}</span><b class="${current.cyclesMatch?'ok':'bad'}">${current.cyclesMatch?'MATCH':'MISMATCH'}</b></div><hr><b class="${current.pass?'ok':'bad'}">${current.pass?'Both calculations match.':'DISCREPANCY — DO NOT SUBMIT'}</b><p class="small">Arithmetic comparison only. Historical baseline accuracy has not been independently established.</p>`;
+ $('save').disabled=false;
+};
+$('save').onclick=async()=>{
+ if(!current)return;
+ const record={...current,id:crypto.randomUUID(),created:Date.now(),status:current.pass?'MATCH':'DISCREPANCY',recordType:'initial-verification'};
+ await put(record);
+ alert('Verification saved on this device.');
+ $('save').disabled=true;current=null;renderHistory();
+};
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function renderHistory(){const q=$('filter').value.toLowerCase();const rows=await all();const filtered=rows.filter(r=>[r.reg,r.flight,r.engineer,r.date].join(' ').toLowerCase().includes(q));$('entries').innerHTML=filtered.length?filtered.map(r=>`<div class="entry"><div class="row"><strong>${esc(r.reg)} · ${esc(r.flight||'No flight no.')}</strong><span class="pill ${r.pass?'':'bad'}">${r.pass?'MATCH':'DISCREPANCY'}</span></div><div class="small">${esc(r.date)} · ${esc(r.engineer)} · ${new Date(r.created).toLocaleString()}</div><div class="small">Hours: ${fmt(r.expectedH)} calculated / ${fmt(r.recordH)} recorded · Cycles: ${r.expectedC} calculated / ${r.recordC} recorded</div></div>`).join(''):'<p class="small">No saved records found.</p>'}
+$('filter').oninput=renderHistory;$('refresh').onclick=renderHistory;
+function download(name,content,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+$('csv').onclick=async()=>{const rows=await all();const keys=['reg','flight','date','engineer','prevH','prevC','flightH','flightC','recordH','recordC','expectedH','expectedC','hoursMatch','cyclesMatch','status','created'];const csv=[keys.join(','),...rows.map(r=>keys.map(k=>JSON.stringify(r[k]??'')).join(','))].join('\\n');download('B767_LOG_CHECK_records.csv',csv,'text/csv');};
+$('json').onclick=async()=>{download('B767_LOG_CHECK_backup.json',JSON.stringify(await all(),null,2),'application/json')};
+$('restore').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw Error();for(const r of data){if(r.id)try{await put(r)}catch(_){}}$('reportStatus').textContent='Backup import completed. Existing IDs were not overwritten.';renderHistory()}catch(_){$('reportStatus').textContent='Could not read this backup file.'}};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='history')renderHistory()});
+$('date').value=new Date().toISOString().slice(0,10);
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>

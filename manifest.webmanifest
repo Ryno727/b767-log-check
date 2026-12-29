@@ -1,0 +1,9 @@
+{
+  "name": "B767 LOG CHECK",
+  "short_name": "B767 Log Check",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#17365d",
+  "description": "Boeing 767 aircraft hours and cycles verification"
+}
