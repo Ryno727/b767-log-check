@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17365d"><title>B767 LOG CHECK – Company trial</title><style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f3f5f8}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#17365d;color:white;padding:22px 18px 18px}header h1{margin:0;font-size:23px;letter-spacing:.4px}header p{margin:5px 0 0;color:#d8e4f3;font-size:12px}
+main{max-width:760px;margin:auto;padding:14px}.card{background:white;border-radius:15px;padding:16px;margin:0 0 13px;box-shadow:0 2px 10px #14213d0c}
+h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;font-weight:650;color:#526078;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #d5dce6;border-radius:9px;font:inherit;font-size:16px;background:white;color:#172033}
+button{border:0;border-radius:10px;padding:13px 15px;font-weight:700;font-size:15px;cursor:pointer}
+.primary{background:#17365d;color:white;width:100%;margin-top:14px}.secondary{background:#e9eef5;color:#17365d}.danger{background:#fff0ef;color:#a32922}
+.small{font-size:12px;color:#68758a;line-height:1.45}.tabs{display:flex;gap:8px;margin-bottom:13px}.tabs button{flex:1;background:#e4eaf2;color:#34445d}.tabs button.active{background:#17365d;color:white}
+.result{padding:13px;border-radius:10px;margin-top:12px;background:#eef6ff}.ok{color:#146c43}.bad{color:#b42318}.metric{font-size:23px;font-weight:800;margin:4px 0}
+.entry{border-top:1px solid #edf0f4;padding:12px 0}.entry:first-child{border-top:0}.entry strong{display:block}.pill{display:inline-block;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:700;background:#eaf5ee;color:#146c43}.pill.bad{background:#fff0ef;color:#b42318}
+.hidden{display:none!important}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.footer{text-align:center;padding:12px;color:#7b8798;font-size:11px}
+@media(max-width:430px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} input{min-width:0}}
+
+[hidden]{display:none!important}input:disabled,input[readonly]{background:#f3f5f8}button:disabled{opacity:.5}.status{white-space:pre-wrap;overflow-wrap:anywhere}.grid>*{min-width:0}.grid input{max-width:100%;min-width:0}.small{overflow-wrap:anywhere}.result{white-space:pre-wrap} .tabs button{padding:10px 5px} #session{padding:10px 16px;background:#e4eaf2;overflow-wrap:anywhere} .warn{background:#fff5df;border:1px solid #e1bc6a;padding:12px;border-radius:10px;margin-bottom:13px}</style></head>
+<body><header><h1>✈ B767 LOG CHECK</h1><p>AERONEXUS · COMPANY EDITION · TEST ONLY</p></header>
+<main>
+<div class="warn small">Pilot version. Use fictional records only until IT, Maintenance Control and Quality approve the security, calculations and recovery process. Internet required for saving.</div>
+<section id="gate" class="card"><h2>Company sign-in</h2><p class="small">Sign in with your approved Aeronexus Google account (@aeronexus.aero or @aeronexus.co.za).</p><button id="login" class="primary" disabled>Sign in with Google</button><button id="logoutGate" class="secondary" hidden>Sign out</button><p id="gateStatus" class="status small" aria-live="polite">Loading secure sign-in…</p></section>
+<div id="app" hidden>
+<div class="card" id="session"><div id="identity"></div><button id="logout" class="secondary" style="margin-top:8px">Sign out</button></div>
+<div class="tabs"><button data-view="check" class="active">New check</button><button data-view="history">History</button><button id="adminTab" data-view="admin" hidden>Setup</button></div>
+<div class="card"><label for="aircraft">Aircraft registration</label><select id="aircraft"><option value="">Select aircraft</option></select><button id="refresh" class="secondary" style="margin-top:8px">Refresh aircraft list</button><p id="airStatus" class="small status" aria-live="polite"></p></div>
+<section id="check" class="view">
+<div class="card"><h2>1. Opening totals</h2><div class="grid"><div><label>Tech Log number</label><input id="log" readonly></div><div><label>Flight date (UTC)</label><input id="date" type="date"></div><div><label>Opening hours (HH:MM)</label><input id="openingH" readonly></div><div><label>Opening cycles</label><input id="openingC" readonly></div></div></div>
+<div class="card"><h2>2. Flight utilisation</h2><div class="grid"><div><label>Takeoff UTC</label><input id="takeoff" type="time"></div><div><label>Landing UTC</label><input id="landing" type="time"></div><div><label>Calculated flight hours</label><input id="flightH" readonly></div><div><label>Flight cycles</label><input value="1" readonly></div></div><p class="small">Landing earlier than takeoff means next day (under 24 hours). Time is takeoff to landing.</p></div>
+<div class="card"><h2>3. Recorded Tech Log totals</h2><div class="grid"><div><label>Recorded hours (HH:MM)</label><input id="recordH" placeholder="12503:20"></div><div><label>Recorded cycles</label><input id="recordC" type="number" min="0" step="1"></div></div><button id="calculate" class="secondary" style="width:100%;margin-top:12px">Calculate &amp; compare</button><div id="result" class="result" aria-live="polite" hidden></div><button id="save" class="primary" disabled>Save to company database</button></div>
+</section>
+<section id="history" class="view" hidden><div class="card"><h2>Shared verification history</h2><button id="loadHistory" class="secondary">Refresh history</button><button id="export" class="secondary">Export displayed CSV</button><p class="small">Latest 200 attempts for selected aircraft. Discrepancy attempts remain on record.</p><div id="entries" class="status"></div></div></section>
+<section id="admin" class="view" hidden><div class="card"><h2>Set up aircraft baseline</h2><p class="small">One initial baseline per aircraft. Only an administrator can create it. Use independently verified source totals. No editing existing baselines in this trial.</p><label>Registration</label><input id="newReg" placeholder="TEST-767"><label>Next numeric Tech Log (leading zeros preserved)</label><input id="newLog" placeholder="000123" inputmode="numeric"><div class="grid"><div><label>Opening hours (HH:MM)</label><input id="newH" placeholder="100:00"></div><div><label>Opening cycles</label><input id="newC" type="number" min="0" step="1"></div></div><label>Baseline source reference</label><input id="source" placeholder="Fictional test baseline"><button id="create" class="primary">Create aircraft baseline</button><p id="adminStatus" class="status small"></p></div></section>
+</div><div class="footer">B767 LOG CHECK · Version 4 trial</div></main>
+<script type="module" src="company.js"></script></body></html>
